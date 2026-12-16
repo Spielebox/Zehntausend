@@ -472,8 +472,8 @@ var D={dice:[],phase:'start',busy:false,lock:[],pend:[],key:'',free:0};
 function dr(n){return rndInt(n);}
 function tkey(){var g=G();return g&&!g.over?g.cur+'|'+g.round+'|'+g.turn.lines.length+'|'+g.undo.length:'none';}
 function dskin(){D.dice.forEach(function(d){d.el.querySelectorAll('.fc').forEach(function(f){f.style.backgroundImage='url('+face(f.dataset.v)+')';});});}
-function tf(x,y,z,s,ax,ay){return 'translate3d('+x+'px,'+y+'px,'+z+'px) rotateZ('+s+'deg) rotateX('+ax+'deg) rotateY('+ay+'deg)';}
-function restT(d){var b=BASE[d.v];return tf(d.x,d.y,DH,d.s,b[0],b[1]);}
+function tf(x,y,z,s,ax,ay,k){return 'translate3d('+x+'px,'+y+'px,'+z+'px) rotateZ('+s+'deg) rotateX('+ax+'deg) rotateY('+ay+'deg) scale3d('+(k||1)+','+(k||1)+','+(k||1)+')';}
+function restT(d){var b=BASE[d.v],k=d.y>140?0.88:1;return tf(d.x,d.y,DH*k,d.s,b[0],b[1],k);}
 function setRest(d){d.el.style.transform=restT(d);d.sh.style.transform='translate('+d.x+'px,'+d.y+'px)';}
 function place(n){var pts=[],tries=0;while(pts.length<n&&tries<900){tries++;var x=-150+dr(300),y=-150+dr(220),ok=true;
  pts.forEach(function(p){if(Math.hypot(p[0]-x,p[1]-y)<80)ok=false;});
@@ -484,7 +484,7 @@ function freeSpot(){var others=D.dice.filter(function(o){return o.st==='table';}
 function moveTo(d,x,y,s){var from=restT(d),fx=d.x,fy=d.y;d.x=x;d.y=y;d.s=s;var to=restT(d),b=BASE[d.v];
  if(!reduce){d.el.animate([{transform:from},{transform:tf((fx+x)/2,(fy+y)/2,DH+60,s,b[0],b[1]),offset:.5},{transform:to}],{duration:360,easing:'ease-in-out'});
   d.sh.animate([{transform:'translate('+fx+'px,'+fy+'px)'},{transform:'translate('+x+'px,'+y+'px)'}],{duration:360,easing:'ease-in-out'});}setRest(d);}
-function layoutTray(){var k=0;D.lock.concat(D.pend).forEach(function(d){var x=-140+(k++)*56;if(Math.abs(d.x-x)>1||Math.abs(d.y-181)>1)moveTo(d,x,181,0);});}
+function layoutTray(){var k=0;D.lock.concat(D.pend).forEach(function(d){var x=-150+(k++)*60;if(Math.abs(d.x-x)>1||Math.abs(d.y-181)>1)moveTo(d,x,181,0);});}
 function vals(st){return D.dice.filter(function(d){return d.st===st;}).map(function(d){return d.v;});}
 function pendScore(){return score(vals('pend'));}
 function dcls(){var ps=pendScore();D.dice.forEach(function(d){d.el.classList.toggle('pend',d.st==='pend'&&ps.pts>=0);d.el.classList.toggle('bad',d.st==='pend'&&ps.pts<0);d.el.classList.toggle('lock',d.st==='lock');
