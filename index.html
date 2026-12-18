@@ -223,12 +223,14 @@ function bestPart(c){var k=c.join('');if(memo.has(k))return memo.get(k);
   if(r.pts+x.pts>b.pts){var u=r.use.slice();for(i=1;i<=6;i++)u[i]+=x.need[i];b={pts:r.pts+x.pts,parts:[x.name].concat(r.parts),use:u};}});
  memo.set(k,b);return b;}
 /* score: alle Würfel müssen zählen, sonst -1; leer = 0 */
+function isNix(vals){var v=vals.filter(Boolean);return v.length===6&&R().nix>0&&bestPart(cnt(v)).pts===0;}
 function score(vals){var c=cnt(vals),n=0;for(var i=1;i<=6;i++)n+=c[i];if(!n)return{pts:0,parts:[],ok:true,n:0};
+ if(isNix(vals))return{pts:R().nix,parts:['Nix'],ok:true,n:6,best:R().nix,nix:true};
  var b=bestPart(c),used=0;for(i=1;i<=6;i++)used+=b.use[i];
  return{pts:used===n?b.pts:-1,parts:b.parts,ok:used===n&&b.pts>0,n:n,best:b.pts};}
-function hasAny(vals){return bestPart(cnt(vals)).pts>0;}
+function hasAny(vals){return bestPart(cnt(vals)).pts>0||isNix(vals);}
 /* welche Würfel gehören zur besten Wertung */
-function bestMask(vals){var u=bestPart(cnt(vals)).use.slice();return vals.map(function(v){if(v&&u[v]>0){u[v]--;return true;}return false;});}
+function bestMask(vals){if(isNix(vals))return vals.map(function(){return true;});var u=bestPart(cnt(vals)).use.slice();return vals.map(function(v){if(v&&u[v]>0){u[v]--;return true;}return false;});}
 function fmt(n){return (n<0?'−':'')+Math.abs(n).toLocaleString('de-DE');}
 
 /* --- Spiel --- */
@@ -261,7 +263,7 @@ function padAdd(v){var t=G().turn;if(t.used.length+t.sel.length>=6)return{err:'A
 function selRemove(i){var t=G().turn;t.sel.splice(i,1);save();return{ok:true};}
 function selClear(){G().turn.sel=[];save();}
 function take(){var g=G(),t=g.turn,s=selScore();if(!s.ok)return{err:s.n?'Nicht alle gewählten Würfel zählen.':'Tippe zuerst die Würfel an, die du werten willst.'};
- var v=t.sel.slice();snap('Wurf '+v.join(' · ')+' übernommen (+'+fmt(s.pts)+')');addLine(s.pts,'Wurf',v);t.used=t.used.concat(v);t.sel=[];
+ var v=t.sel.slice();snap((s.nix?'Nix ':'Wurf ')+v.join(' · ')+' übernommen (+'+fmt(s.pts)+')');addLine(s.pts,s.nix?'Nix':'Wurf',v);if(s.nix)g.stats.nix[curP().id]=(g.stats.nix[curP().id]||0)+1;t.used=t.used.concat(v);t.sel=[];
  var h=false;if(t.used.length>=6){t.used=[];addSep();h=true;}save();return{ok:true,hot:h,pts:s.pts};}
 function quick(kind){var g=G(),t=g.turn,r=R(),p=kind==='nix'?r.nix:kind==='straight'?r.straight:r.pairs3,lbl=kind==='nix'?'Nix':kind==='straight'?'Straße':'Drei Paare';
  if(!allFree())return{err:'Sonderwürfe gehen nur, solange alle sechs Würfel frei sind.'};
@@ -329,7 +331,7 @@ if(typeof module!=='undefined')module.exports={profiles:profiles,records:records
 /* ===== 10.000 – Oberfläche ===== */
 var $=function(s,r){return (r||document).querySelector(s);};
 var PC={graphit:['#4fb3ff','#ff8a5c','#b98cff','#6fd08c','#ffd166','#ff6fa8','#5ee0d6','#c9c2b4'],porzellan:['#1f7fd1','#e0622f','#7b4fd6','#2e9e55','#b8860b','#d6336c','#13a39a','#6d6a64']};
-var VERSION='Version 1.4 · 16.12.2026';
+var VERSION='Version 1.5 · 17.12.2026';
 (function(){try{if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)document.documentElement.dataset.pwa='1';}catch(e){}})();
 var U={tab:'game',sv:'cur',prof:null,arch:null,delc:null,panel:false,msg:'',err:false,endConfirm:false};
 function pc(ci){return PC[S.settings.skin][ci%8];}
@@ -392,7 +394,7 @@ function renderPlay(){var g=G(),p=curP(),r=R(),t=g.turn,s=selScore(),af=allFree(
  h+='<div class="pad">'+[1,2,3,4,5,6].map(function(v){return '<button data-act="pad" data-v="'+v+'" aria-label="Würfel '+v+'"'+(full?' disabled':'')+'><img src="'+face(v,true)+'" alt=""></button>';}).join('')+'</div>';
  var qk=af&&!t.sel.length;
  h+='<div class="spx"><button data-act="q" data-k="nix"'+(qk?'':' disabled')+'>Nix +'+fmt(r.nix)+'</button><button data-act="q" data-k="straight"'+(qk?'':' disabled')+'>Straße +'+fmt(r.straight)+'</button><button data-act="q" data-k="pairs3"'+(qk?'':' disabled')+'>3 Paare +'+fmt(r.pairs3)+'</button></div>';
- h+='<div class="row"><button class="btn" data-act="take" style="flex:2"'+(s.ok&&s.n?'':' disabled')+'>Übernehmen</button><button class="btn bad" data-act="strich">Strich</button></div>';
+ h+='<div class="row"><button class="btn" data-act="take" style="flex:2"'+(s.ok&&s.n?'':' disabled')+'>Übernehmen</button><button class="btn bad" data-act="strich"'+(s.ok&&s.n?' disabled title="Der Wurf bringt Punkte"':'')+'>Strich</button></div>';
  var tot=turnSum()+(s.ok&&s.n?s.pts:0),ul=undoLabel();
  h+='<div class="row"><button class="btn ghost undo" data-act="undo"'+(ul?'':' disabled')+' title="'+esc(ul?'Rückgängig: '+ul:'')+'">'+UNDO+'<span>Rückgängig</span></button><button class="btn'+(tot>=r.min&&!bad?'':' ghost')+'" data-act="bank" style="flex:1"'+(tot>=r.min&&!bad?'':' disabled')+'>Eintragen'+(tot?' '+fmt(tot):'')+'</button></div>';
  h+='<p class="msg'+(U.err?' err':'')+'" role="status">'+esc(U.msg||(ul?'Rückgängig nimmt zurück: '+ul:''))+'</p>';
@@ -564,7 +566,7 @@ function dsum(){return G()&&!G().over?turnSum():D.free;}
 function dui(){var g=G(),live=g&&!g.over,ps=pendScore(),nt=vals('table').length,r=R();
  $('#hsum').textContent=fmt(dsum());$('#hsel').textContent=ps.pts<0?'zählt nicht':(ps.pts?'+'+fmt(ps.pts):'0');
  var br=$('#broll'),bb=$('#bbank'),bs=$('#bstrich'),bx=$('#bbest');
- bx.disabled=D.phase!=='pick'||D.busy;bs.disabled=!live||D.busy;
+ bx.disabled=D.phase!=='pick'||D.busy;bs.disabled=!live||D.busy||D.phase!=='strich';
  var all=D.lock.length+D.pend.length===6,n=all?6:nt;
  if(D.phase==='start'){br.textContent='Würfeln';br.disabled=D.busy;}
  else if(D.phase==='nix'){br.textContent='Weiter mit 6 Würfeln';br.disabled=D.busy;}
@@ -573,7 +575,7 @@ function dui(){var g=G(),live=g&&!g.over,ps=pendScore(),nt=vals('table').length,
  var tot=dsum()+(D.phase==='pick'&&ps.pts>0?ps.pts:0);
  bb.textContent='Eintragen'+(tot?' '+fmt(tot):'');bb.disabled=!live||D.busy||D.phase==='strich'||(D.phase==='pick'&&ps.pts<0)||tot<r.min;}
 function commitPend(){var ps=pendScore();if(ps.pts<=0)return 0;var v=vals('pend');
- if(G()&&!G().over){snap('Wurf '+v.join(' · ')+' übernommen (+'+fmt(ps.pts)+')');addLine(ps.pts,'Wurf',v);save();}else D.free+=ps.pts;
+ if(G()&&!G().over){snap((ps.nix?'Nix ':'Wurf ')+v.join(' · ')+' übernommen (+'+fmt(ps.pts)+')');addLine(ps.pts,ps.nix?'Nix':'Wurf',v);if(ps.nix)G().stats.nix[curP().id]=(G().stats.nix[curP().id]||0)+1;save();}else D.free+=ps.pts;
  D.pend.forEach(function(d){d.st='lock';D.lock.push(d);});D.pend=[];return ps.pts;}
 function roll(){if(D.busy)return;
  if(D.phase==='pick'){if(pendScore().pts<=0)return;commitPend();
@@ -596,10 +598,8 @@ function roll(){if(D.busy)return;
   setTimeout(function(){if(++done===rd.length)landed(rd);},dur+delay+20);});
  layoutTray();}
 function landed(rd){D.busy=false;var v=rd.map(function(d){return d.v;}),live=G()&&!G().over;
- if(!hasAny(v)&&rd.length===6){var nx=R().nix;if(live){snap('Nix (+'+fmt(nx)+')');addLine(nx,'Nix');addSep();G().stats.nix[curP().id]=(G().stats.nix[curP().id]||0)+1;save();}else D.free+=nx;
-  D.phase='nix';dsay('Nix! Kein Würfel zählt: +'+fmt(nx)+'. Würfle weiter mit allen sechs oder trage ein.');}
- else if(!hasAny(v)){D.phase='strich';dsay(live?'Kein Würfel zählt. Tippe auf Strich.':'Kein Würfel zählt. Das wäre ein Strich.',true);if(!live){D.free=0;D.phase='start';}}
- else{D.phase='pick';dsay('Tippe die Würfel an, die du werten willst, oder nimm die beste Wertung.');}
+if(!hasAny(v)){D.phase='strich';dsay(live?'Kein Würfel zählt. Tippe auf Strich.':'Kein Würfel zählt. Das wäre ein Strich.',true);if(!live){D.free=0;D.phase='start';}}
+ else{D.phase='pick';dsay(isNix(v)?'Nix! Keiner der sechs Würfel zählt. Nimm die beste Wertung für +'+fmt(R().nix)+'.':'Tippe die Würfel an, die du werten willst, oder nimm die beste Wertung.');}
  D.key=tkey();dcls();dui();}
 $('#broll').addEventListener('click',roll);
 $('#bbest').addEventListener('click',pickBest);
